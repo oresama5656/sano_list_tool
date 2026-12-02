@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>未収金エクスポートプロ - Misyu Export Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text: #f8fafc;
+            --text-dim: #94a3b8;
+            --accent: #10b981;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: var(--bg);
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            overflow-x: hidden;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-dim);
+            font-size: 1.1rem;
+        }
+
+        main {
+            width: 100%;
+            max-width: 900px;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .drop-zone {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 2px dashed var(--border);
+            border-radius: 1.5rem;
+            padding: 4rem 2rem;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            margin-bottom: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--primary);
+            background: rgba(30, 41, 59, 0.9);
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .drop-zone.drag-over::after {
+            content: "ここにファイルをドロップ";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(99, 102, 241, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 1.5rem;
+        }
+
+        .drop-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .drop-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .drop-hint {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .actions.visible {
+            opacity: 1;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .result-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            overflow: hidden;
+            display: none;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 1rem;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.95rem;
+        }
+
+        .col-check { width: 50px; text-align: center; }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--primary);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 640px) {
+            body { padding: 1rem; }
+            h1 { font-size: 1.8rem; }
+            .actions { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>未収金エクスポートプロ</h1>
+    <p class="subtitle">調剤患者一覧を瞬時に整形してクリップボードへ</p>
+</header>
+
+<main>
+    <div id="drop-zone" class="drop-zone">
+        <span class="drop-icon">📄</span>
+        <div class="drop-text">ファイルをここにドロップするか、クリックして選択</div>
+        <div class="drop-hint">調剤患者一覧.txt をサポート</div>
+        <input type="file" id="file-input" style="display: none" accept=".txt">
+    </div>
+
+    <div id="action-bar" class="actions">
+        <button class="btn-secondary" id="clear-btn">クリア</button>
+        <button class="btn-primary" id="copy-btn">
+            <span>📋</span> チェックした行をコピー
+        </button>
+    </div>
+
+    <div id="result-container" class="result-container">
+        <table id="result-table">
+            <thead>
+                <tr>
+                    <th class="col-check"><input type="checkbox" id="select-all" checked></th>
+                    <th>未収金発生日</th>
+                    <th>名前</th>
+                    <th>未収金</th>
+                </tr>
+            </thead>
+            <tbody id="result-body">
+                <!-- Rows will be added here -->
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const actionBar = document.getElementById('action-bar');
+    const resultContainer = document.getElementById('result-container');
+    const resultBody = document.getElementById('result-body');
+    const copyBtn = document.getElementById('copy-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const selectAll = document.getElementById('select-all');
+
+    let processedData = [];
+
+    // Drag and Drop events
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            handleFile(files[0]);
+        }
+    });
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFile(e.target.files[0]);
+        }
+    });
+
+    selectAll.addEventListener('change', (e) => {
+        const checkboxes = document.querySelectorAll('.row-check');
+        checkboxes.forEach(cb => {
+            cb.checked = e.target.checked;
+            const idx = cb.getAttribute('data-index');
+            processedData[idx].selected = cb.checked;
+        });
+    });
+
+    function handleFile(file) {
+        const reader = new FileReader();
+        reader.readAsArrayBuffer(file);
+        
+        reader.onload = (e) => {
+            const buffer = e.target.result;
+            const uint8View = new Uint8Array(buffer);
+            
+            let isSjis = false;
+            for (let i = 0; i < uint8View.length; i++) {
+                if (uint8View[i] >= 0x81 && uint8View[i] <= 0x9F || uint8View[i] >= 0xE0 && uint8View[i] <= 0xEF) {
+                    isSjis = true;
+                    break;
+                }
+            }
+
+            const decoder = new TextDecoder(isSjis ? "shift-jis" : "utf-8");
+            const content = decoder.decode(buffer);
+            processContent(content);
+        };
+    }
+
+    function processContent(content) {
+        const lines = content.split(/\r?\n/);
+        processedData = [];
+        
+        const startIdx = (lines[0].includes("調剤日") || lines[0].includes("患者名")) ? 1 : 0;
+
+        for (let i = startIdx; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+
+            const parts = parseCSVLine(line);
+            if (parts.length < 15) continue;
+
+            if (parts[1] && parts[1].includes("合計")) continue;
+
+            let dateStr = parts[1] || "";
+            let formattedDate = dateStr;
+            const dateMatch = dateStr.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+            if (dateMatch) {
+                formattedDate = `${parseInt(dateMatch[2])}月${parseInt(dateMatch[3])}日`;
+            }
+
+            const name = (parts[5] || "").replace(/　/g, " ").trim();
+
+            const val1 = parseNumber(parts[12]);
+            const val2 = parseNumber(parts[13]);
+            const val3 = parseNumber(parts[14]);
+            const total = val1 + val2 + val3;
+
+            processedData.push({
+                date: formattedDate,
+                name: name,
+                amount: total,
+                selected: true
+            });
+        }
+
+        renderTable();
+    }
+
+    function parseCSVLine(line) {
+        const result = [];
+        let current = "";
+        let inQuotes = false;
+        
+        for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"') {
+                inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+                result.push(current);
+                current = "";
+            } else {
+                current += char;
+            }
+        }
+        result.push(current);
+        return result;
+    }
+
+    function parseNumber(str) {
+        if (!str) return 0;
+        const clean = str.replace(/[",]/g, "").trim();
+        return parseInt(clean) || 0;
+    }
+
+    function renderTable() {
+        resultBody.innerHTML = "";
+        processedData.forEach((item, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="col-check"><input type="checkbox" class="row-check" data-index="${index}" ${item.selected ? 'checked' : ''}></td>
+                <td>${item.date}</td>
+                <td>${item.name}</td>
+                <td>${item.amount.toLocaleString()}</td>
+            `;
+            resultBody.appendChild(tr);
+        });
+
+        document.querySelectorAll('.row-check').forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                const idx = e.target.getAttribute('data-index');
+                processedData[idx].selected = e.target.checked;
+                const allSelected = [...document.querySelectorAll('.row-check')].every(c => c.checked);
+                selectAll.checked = allSelected;
+            });
+        });
+
+        if (processedData.length > 0) {
+            actionBar.classList.add('visible');
+            resultContainer.style.display = 'block';
+            dropZone.style.padding = '2rem 1rem';
+            selectAll.checked = true;
+        }
+    }
+
+    copyBtn.addEventListener('click', () => {
+        let tsv = "";
+        processedData.forEach(item => {
+            if (item.selected) {
+                tsv += `${item.date}\t${item.name}\t${item.amount}\n`;
+            }
+        });
+
+        if (!tsv) {
+            alert("行が選択されていません。");
+            return;
+        }
+
+        navigator.clipboard.writeText(tsv).then(() => {
+            const originalHTML = copyBtn.innerHTML;
+            copyBtn.innerHTML = "<span>✅</span> コピーしました！";
+            copyBtn.style.background = "var(--accent)";
+            setTimeout(() => {
+                copyBtn.innerHTML = originalHTML;
+                copyBtn.style.background = "var(--primary)";
+            }, 2000);
+        });
+    });
+
+    clearBtn.addEventListener('click', () => {
+        processedData = [];
+        resultBody.innerHTML = "";
+        actionBar.classList.remove('visible');
+        resultContainer.style.display = 'none';
+        dropZone.style.padding = '4rem 2rem';
+        fileInput.value = "";
+    });
+</script>
+
+</body>
+</html>
