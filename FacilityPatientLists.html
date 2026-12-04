@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>施設患者リスト</title>
+<style id="paper-size"></style>
+<style>
+    :root {
+        color-scheme: light;
+        --ink: #172739;
+        --muted: #4b5d70;
+        --accent: #2853a5;
+        --line: #ced9e6;
+        --surface: #fff;
+        font-family: "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+        color: var(--ink);
+        background: #f1f5fa;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    .app { max-width: 1120px; margin: auto; padding: 32px 24px 48px; }
+    h1 { margin: 0; font-size: 2rem; }
+    h2 { margin: 0; font-size: 1.25rem; }
+    h3 { margin: 0 0 12px; font-size: 1rem; }
+    p { margin: 8px 0; }
+    .muted, small { color: var(--muted); }
+    .panel { margin-top: 18px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+    .drop { display: grid; gap: 8px; padding: 14px; border: 1px dashed #6c86af; border-radius: 8px; background: #f7faff; }
+    .drop.over { border-color: var(--accent); background: #e5eeff; }
+    .drop strong { font-size: 1rem; }
+    .file-picker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pick {
+        width: max-content; padding: 5px 10px; border: 1px solid #a5b6cc;
+        border-radius: 6px; color: var(--accent); background: white; font-weight: 600; cursor: pointer;
+    }
+    .drop:hover .pick { background: #edf3ff; }
+    .file-picker:focus-visible + .pick { outline: 3px solid #4a76d1; outline-offset: 2px; }
+    .drop small { overflow-wrap: anywhere; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .split { justify-content: space-between; }
+    .field { display: grid; gap: 4px; min-width: 0; }
+    .fields { align-items: end; margin: 12px 0; }
+    .fields .field { flex: 1 1 140px; }
+    input, button, select { max-width: 100%; font: inherit; }
+    input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), select, button {
+        min-height: 38px; padding: 6px 10px; border: 1px solid #a5b6cc; border-radius: 6px; color: inherit; background: white;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:not(:disabled):hover { background: #edf3ff; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+    button.primary:not(:disabled):hover { background: #20458b; }
+    button:disabled { opacity: .48; cursor: default; }
+    :focus-visible { outline: 3px solid #4a76d1; outline-offset: 2px; }
+    .notice { padding: 8px 12px; margin-top: 12px; border-radius: 6px; background: #fff3d4; color: #634200; overflow-wrap: anywhere; }
+    .error { color: #922626; }
+    .scroll { max-height: 22rem; overflow: auto; }
+    .preview { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 10px; text-align: left; border: 1px solid var(--line); overflow-wrap: anywhere; }
+    th { background: #f1f5fa; }
+    .actions { width: 1%; white-space: nowrap; }
+    .actions button + button { margin-left: 6px; }
+    .divider { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+    summary { cursor: pointer; font-weight: 700; }
+    .sheet {
+        --paper-ink: #203347;
+        --paper-line: #8b98a4;
+        --paper-tint: #edf2f6;
+        margin-top: 20px;
+        font-variant-numeric: tabular-nums;
+    }
+    .print-page { padding: 16px; border: 1px solid var(--line); background: white; }
+    .print-page + .print-page { margin-top: 12px; }
+    .paper-head { margin-bottom: 10px; border-top: 3px solid var(--paper-ink); padding-top: 8px; }
+    .paper-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .paper-number { white-space: nowrap; color: var(--paper-ink); font-weight: 600; }
+    .metadata { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; margin: 3px 0 0; }
+    .paper-facility { font-weight: 700; }
+    .payment-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+    .sheet table { table-layout: fixed; }
+    .sheet th, .sheet td { padding: 4px 6px; border-color: var(--paper-line); }
+    .sheet th { background: var(--paper-tint); color: var(--paper-ink); }
+    .sheet .number { width: 3em; }
+    .sheet .date { width: 7.6em; white-space: nowrap; }
+    .sheet .receipt { width: 5.8em; }
+    .sheet .check { width: 4em; }
+    .sheet .name-wide { width: 13em; }
+    .sheet .amount { width: 6.6em; text-align: right; }
+    .sheet .number, .sheet .check, .sheet .receipt { text-align: center; }
+    .sheet .continuation td { border-top-style: dotted; }
+    .sheet .continuation td:first-child { color: var(--paper-ink); }
+    .paper-total {
+        display: flex; align-items: baseline; justify-content: flex-end; gap: 12px;
+        margin: 8px 0 0 auto; padding: 5px 8px; border-top: 2px solid var(--paper-ink);
+        width: max-content; max-width: 100%; color: var(--paper-ink);
+    }
+    .paper-total strong { font-size: 1.18em; }
+    @media screen {
+        :root {
+            --ink: #142c3e;
+            --muted: #496170;
+            --accent: #126354;
+            --line: #d3e1e4;
+            --surface: #fff;
+            --canvas: #edf3f4;
+            --focus: #1462a3;
+            background: var(--canvas);
+            line-height: 1.55;
+        }
+        .app { max-width: 1184px; padding: 32px 28px 56px; }
+        .masthead {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px 22px;
+            padding: 24px 28px; border-radius: 16px; color: white; background: #17384a;
+            border-left: 6px solid #65bdab; margin-bottom: 22px;
+        }
+        .masthead h1 { font-size: clamp(1.55rem, 1rem + 1.6vw, 2.25rem); line-height: 1.25; }
+        .masthead p { color: #dce9ed; margin: 6px 0 0; }
+        .masthead button { color: white; border-color: #91b2bf; background: transparent; flex: 0 0 auto; }
+        .masthead button:not(:disabled):hover { background: #234e61; }
+        h2 { font-size: 1.2rem; line-height: 1.35; }
+        .panel {
+            margin-top: 18px; padding: 22px 24px; border-radius: 14px;
+            box-shadow: 0 2px 4px #17384a0a;
+        }
+        .grid { gap: 12px; margin-top: 14px; }
+        .drop {
+            position: relative; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+            gap: 6px 12px; padding: 12px 14px; border-color: #799da6;
+            border-radius: 10px; background: #f7fbfb; cursor: pointer;
+        }
+        .drop > strong { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
+        .file-kind {
+            padding: 1px 6px; border: 1px solid #c7dcde; border-radius: 4px;
+            font: 700 .735rem/1.5 system-ui, sans-serif; color: #305b64;
+            background: #eaf4f5; letter-spacing: .04em;
+        }
+        .drop small { grid-column: 1 / -1; color: var(--muted); }
+        .drop[data-file-state="ready"] { border-style: solid; border-color: #6faaa0; background: #f2faf7; }
+        .drop[data-file-state="error"] { border-color: #b76662; background: #fff8f7; }
+        .drop small.error { color: #922626; }
+        .drop.over { border-color: var(--accent); outline: 2px solid var(--accent); background: #e1f3ed; }
+        .pick {
+            display: inline-flex; align-items: center; min-height: 40px; padding: 5px 12px;
+            border-color: #96b3b9; border-radius: 7px; font-size: .875rem;
+        }
+        .drop:hover .pick { background: #e5f3ee; }
+        .file-picker:focus-visible + .pick,
+        .view-choice input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+        :focus-visible { outline-color: var(--focus); }
+        .masthead :focus-visible { outline-color: #99ebd9; }
+        input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+        input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), select, button {
+            min-height: 42px; border-color: #92afb7; border-radius: 8px;
+        }
+        button { padding-inline: 13px; }
+        button:not(:disabled):hover { background: #e9f4f2; }
+        button.primary:not(:disabled):hover { background: #0c5145; }
+        button:disabled { opacity: 1; color: #526875; background: #edf2f3; border-color: var(--line); }
+        .load-settings {
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            align-items: start; gap: 12px; margin-top: 16px;
+        }
+        .load-settings > .field { font-weight: 700; }
+        .load-settings select { font-weight: 600; }
+        .options { margin-top: calc(1.55em + 4px); }
+        .options > summary {
+            display: list-item; min-height: 42px; padding: 8px 12px;
+            border-radius: 8px; color: var(--ink); background: #f2f7f7;
+        }
+        .options[open] > summary { border-radius: 8px 8px 0 0; }
+        .options-list {
+            display: grid; gap: 2px;
+            padding: 4px 8px 8px; background: var(--surface);
+            border: 1px solid var(--line); border-radius: 0 0 8px 8px;
+        }
+        .option-count { margin-left: .4em; font-size: .85em; color: var(--accent); }
+        .options-list label { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 4px; }
+        .options-list input { margin: 0; width: 1rem; height: 1rem; flex: none; }
+        .output-intro { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+        #result-status { margin: 0; color: var(--muted); font-size: .9rem; }
+        .result-summary { font-weight: 700; color: var(--ink); }
+        .empty-preview {
+            margin: 14px 0 0; padding: 14px; border: 1px solid var(--line);
+            border-radius: 8px; background: #f4f8f8; color: var(--muted);
+        }
+        .preview-controls {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+            margin-top: 14px; padding: 0;
+        }
+        .layout-selector {
+            display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0;
+            min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: #edf4f4;
+        }
+        .view-choice { position: relative; }
+        .view-choice input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+        .view-choice span {
+            display: flex; align-items: center; min-height: 36px;
+            border: 1px solid transparent; border-radius: 6px; padding: 4px 11px;
+            color: var(--muted); font-weight: 700; cursor: pointer;
+        }
+        .view-choice input:checked + span { border-color: #afc8cc; background: white; color: var(--ink); }
+        .output[data-preview="medicine"] :is(#print-payment, #payment),
+        .output[data-preview="payment"] :is(#print-medicine, #medicine) { display: none; }
+        .notice { margin-top: 14px; border-left: 4px solid #bf8525; background: #fff5df; color: #613f0a; }
+        .notice ul { margin: 4px 0; padding-inline-start: 1.3rem; }
+        .absent-panel {
+            margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line);
+            border-radius: 8px; background: #f4f8f8;
+        }
+        .sheet { margin-top: 12px; border-radius: 8px; }
+        .scroll-hint { display: none; }
+        .print-page { border-radius: 8px; }
+        #roster-manager > summary { font-size: 1.14rem; }
+        .manager-tools {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px 14px;
+            flex-wrap: wrap; margin-top: 12px; padding: 10px 12px;
+            border-radius: 8px; background: #f0f7f6;
+        }
+        .manager-tools small { flex: 1 1 18em; }
+        .manager-tools .error { color: #922626; }
+        .manager-group { margin: 18px 0 0; }
+        .manager-group .fields:last-child { margin-bottom: 0; }
+        .manager-target { font-weight: 700; color: var(--accent); }
+        .scroll { border-radius: 6px; }
+        .scroll table { min-width: 370px; }
+        .scroll table th { background: #eef5f5; }
+        .scroll tbody tr:nth-child(even) { background: #f7fafa; }
+        .actions button { min-height: 36px; }
+        .actions .remove { color: #922626; }
+        #medicine .print-page { min-width: 600px; }
+        #payment .print-page { min-width: 760px; }
+        .sheet tbody td { height: 32px; }
+        #payment table { font-size: .875rem; }
+        #payment .check { width: 3em; }
+    }
+    @media screen and (max-width: 650px) {
+        .app { padding: 12px 12px 28px; }
+        .masthead { align-items: start; flex-wrap: wrap; padding: 16px; border-radius: 11px; }
+        .panel { padding: 14px; border-radius: 10px; }
+        .grid, .load-settings { grid-template-columns: minmax(0, 1fr); }
+        .options { margin-top: 0; }
+        .preview-controls { align-items: stretch; }
+        .layout-selector { flex: 1 1 100%; }
+        .view-choice { flex: 1; }
+        .scroll-hint { display: block; margin: 8px 0 0; }
+        .view-choice span { justify-content: center; text-align: center; }
+    }
+    @media print {
+        :root { color: #101820; background: white; font-size: 9pt; }
+        .app { display: none; }
+        body[data-print] .app, body[data-print] .output { display: block; }
+        .app, .output, .sheet { max-width: none; margin: 0; padding: 0; border: 0; }
+        .app > :not(.output), .output > :not(.sheet), .output .sheet { display: none !important; }
+        body[data-print="medicine"] #medicine:not([hidden]),
+        body[data-print="payment"] #payment:not([hidden]) { display: block !important; }
+        .preview { overflow: visible; }
+        .print-page { padding: 0; border: 0; }
+        .print-page + .print-page { margin: 0; break-before: page; }
+        .paper-head { padding-top: 1.6mm; margin-bottom: 2mm; border-width: .65mm; break-after: avoid; }
+        .paper-title h2 { font-size: 16pt; line-height: 1.15; }
+        .paper-number { font-size: 8pt; }
+        .metadata { font-size: 8.5pt; line-height: 1.2; margin-top: 1.2mm; gap: .5mm 5mm; }
+        .paper-facility { font-size: 10pt; }
+        .sheet th, .sheet td { padding: .25mm 1.3mm; line-height: 1.12; }
+        .sheet th { height: 5.4mm; font-size: 8pt; print-color-adjust: exact; }
+        .sheet tr, .paper-total { break-inside: avoid; }
+        thead { display: table-header-group; }
+        #medicine .number { width: 10mm; }
+        #medicine .name-wide { width: 52mm; }
+        #medicine .date { width: 25mm; }
+        #medicine .receipt { width: 20mm; }
+        #medicine .check { width: 19mm; }
+        #medicine tbody td { height: 5.9mm; }
+        #payment table { font-size: 8.5pt; }
+        #payment th, #payment td { padding-inline: .85mm; }
+        #payment .payment-columns { gap: 4mm; }
+        #payment .number { width: 8mm; }
+        #payment .date { width: 19mm; }
+        #payment .receipt { width: 14mm; }
+        #payment .check { width: 10mm; }
+        #payment .amount { width: 19mm; }
+        #payment tbody td { height: 7.7mm; }
+        .paper-total { margin-top: 3mm; padding: 1.6mm 1.5mm 0; }
+    }
+</style>
+</head>
+<body>
+<main class="app">
+    <header class="masthead">
+        <div>
+            <h1>施設患者リスト</h1>
+            <p>お薬の受け渡しと領収書の確認表を、施設ごとに作成します。</p>
+        </div>
+        <button id="open-roster" type="button" aria-controls="roster-manager">名簿を管理</button>
+    </header>
+    <section class="panel" aria-labelledby="load-heading">
+        <h2 id="load-heading">ファイルと対象施設</h2>
+        <div class="grid">
+            <label class="drop">
+                <strong>施設患者名簿 <span class="file-kind">CSV</span></strong>
+                <input id="roster-file" class="file-picker" type="file" aria-label="施設患者名簿 CSVを選ぶ" accept=".csv,text/csv" aria-describedby="roster-status">
+                <span class="pick" aria-hidden="true">CSVを選ぶ</span>
+                <small id="roster-status" role="status">ファイルを選ぶか、ここにドロップ</small>
+            </label>
+            <label class="drop">
+                <strong>調剤患者一覧 <span class="file-kind">TXT</span></strong>
+                <input id="dispensing-file" class="file-picker" type="file" aria-label="調剤患者一覧 TXTを選ぶ" accept=".txt,text/plain" aria-describedby="dispensing-status">
+                <span class="pick" aria-hidden="true">TXTを選ぶ</span>
+                <small id="dispensing-status" role="status">ファイルを選ぶか、ここにドロップ</small>
+            </label>
+        </div>
+        <div class="load-settings">
+            <label class="field">対象施設
+                <select id="facility"></select>
+            </label>
+            <details class="options">
+                <summary>表示オプション <span id="option-count" class="option-count"></span></summary>
+                <div class="options-list">
+                    <label><input id="hide-dispensing-date" type="checkbox"> 調剤日を省く</label>
+                    <label><input id="include-receipt" type="checkbox"> 受付Noを載せる</label>
+                    <label><input id="show-absent" type="checkbox"> 今回の調剤一覧にいない方を表示</label>
+                </div>
+            </details>
+        </div>
+    </section>
+
+    <section class="panel output" aria-labelledby="output-heading" data-preview="medicine">
+        <div class="output-intro">
+            <h2 id="output-heading" tabindex="-1">リストの確認・印刷</h2>
+            <p id="result-status" role="status"></p>
+        </div>
+        <p id="output-hint" class="empty-preview"></p>
+        <aside id="warnings" class="notice" hidden></aside>
+        <details id="absent" class="absent-panel" hidden><summary id="absent-title"></summary><ul id="absent-list"></ul></details>
+        <div id="preview-controls" class="preview-controls" hidden>
+            <fieldset class="layout-selector" aria-label="プレビューする表">
+                <label class="view-choice">
+                    <input type="radio" name="preview" value="medicine" checked>
+                    <span>お薬の受け渡し</span>
+                </label>
+                <label class="view-choice">
+                    <input type="radio" name="preview" value="payment">
+                    <span>金額・領収書</span>
+                </label>
+            </fieldset>
+            <button type="button" id="print-medicine" class="primary">お薬の表を印刷 · A4横</button>
+            <button type="button" id="print-payment" class="primary">金額の表を印刷 · A4縦</button>
+        </div>
+        <small id="scroll-hint" class="scroll-hint" hidden>プレビューは左右にスクロールできます。</small>
+        <article id="medicine" class="sheet preview" tabindex="0" aria-label="お薬の受け渡し表のプレビュー" hidden></article>
+        <article id="payment" class="sheet preview" tabindex="0" aria-label="金額・領収書の表のプレビュー" hidden></article>
+    </section>
+
+    <details id="roster-manager" class="panel">
+        <summary id="roster-summary">施設・患者名簿を管理</summary>
+        <div class="manager-tools">
+            <button id="save-roster" type="button" class="primary">名簿CSVを保存</button>
+            <small id="edit-status" role="status"></small>
+            <button id="back-to-output" type="button">リストに戻る</button>
+        </div>
+        <p class="muted">保存したCSVで、各PCの名簿を上書きしてください。</p>
+        <form id="facility-form" class="row fields">
+            <label class="field">施設名 <input id="facility-name" required maxlength="100"></label>
+            <button type="submit">施設を追加</button>
+            <button type="button" id="rename-facility">選択中の施設を名称変更</button>
+        </form>
+        <hr class="divider">
+        <div class="manager-group">
+            <h3>患者を追加</h3>
+            <p id="manager-target" class="manager-target"></p>
+            <div class="row fields">
+                <label class="field">今回の調剤一覧から検索
+                    <input id="candidate-search" type="search" placeholder="患者名・フリガナ・患者No">
+                </label>
+            </div>
+            <div id="candidates" class="scroll" tabindex="0" role="region" aria-label="患者の検索結果"></div>
+            <form id="patient-form" class="row fields">
+                <label class="field">患者No <input id="patient-no" required></label>
+                <label class="field">患者名 <input id="patient-name" required></label>
+                <button type="submit" id="manual-add">手入力で追加</button>
+            </form>
+        </div>
+        <hr class="divider">
+        <h3 id="members-title">施設の登録者</h3>
+        <div id="members" class="scroll" tabindex="0" role="region" aria-labelledby="members-title"></div>
+    </details>
+</main>
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const rosterHeaders = ["施設名", "患者No", "患者名"];
+const feeHeaders = ["患者負担金", "評価・選定", "その他実費"];
+const rosterFilename = "施設患者名簿.csv";
+const collator = new Intl.Collator("ja", { numeric: true });
+const yen = new Intl.NumberFormat("ja-JP");
+const dates = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeZone: "Asia/Tokyo" });
+const timestamps = new Intl.DateTimeFormat("ja-JP", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo"
+});
+const normalize = value => value.normalize("NFKC").trim();
+const compareText = (a, b) => collator.compare(a, b);
+const nameKey = value => normalize(value).replace(/\s/g, "");
+const state = {
+    roster: new Map(),
+    facilities: new Set(),
+    rosterLoaded: false,
+    facility: "",
+    dispensing: null,
+    dirty: false,
+    rosterBusy: false
+};
+
+function parseCsv(text) {
+    const rows = [];
+    let row = [];
+    let field = "";
+    let mode = "start";
+
+    function endField() {
+        row.push(field);
+        field = "";
+        mode = "start";
+    }
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (mode === "quoted") {
+            if (char !== '"') {
+                field += char;
+            } else if (text[i + 1] === '"') {
+                field += char;
+                i++;
+            } else {
+                mode = "closed";
+            }
+            continue;
+        }
+        if (char === "," || char === "\n" || char === "\r") {
+            endField();
+            if (char !== ",") {
+                if (char === "\r" && text[i + 1] === "\n") i++;
+                rows.push(row);
+                row = [];
+            }
+        } else if (char === '"' && mode === "start") {
+            mode = "quoted";
+        } else if (char === '"' || mode === "closed") {
+            throw new Error("CSVの " + (rows.length + 1) + " 行目の引用符を確認してください。");
+        } else {
+            mode = "unquoted";
+            field += char;
+        }
+    }
+    if (mode === "quoted") throw new Error("CSVに閉じていない引用符があります。");
+    if (row.length || mode !== "start") {
+        endField();
+        rows.push(row);
+    }
+    return rows;
+}
+
+async function readCsv(file) {
+    const buffer = await file.arrayBuffer();
+    let text;
+    try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+        try {
+            text = new TextDecoder("shift_jis", { fatal: true }).decode(buffer);
+        } catch {
+            throw new Error("文字コードを読み取れません。UTF-8またはShift_JISのファイルを選んでください。");
+        }
+    }
+    return parseCsv(text.replace(/^\uFEFF/, ""));
+}
+
+function columns(rows, required) {
+    const header = (rows[0] || []).map(normalize);
+    const missing = required.filter(key => header.indexOf(key) < 0 || header.indexOf(key) !== header.lastIndexOf(key));
+    if (missing.length) throw new Error("列名を確認してください（不足または重複： " + missing.join("、") + "）。");
+    return Object.fromEntries(required.map(key => [key, header.indexOf(key)]));
+}
+
+function csvRecords(rows, index) {
+    const lastColumn = Math.max(...Object.values(index));
+    return rows.slice(1).flatMap((row, i) => {
+        if (row.every(value => !value.trim())) return [];
+        const line = i + 2;
+        return [{
+            line,
+            get lengthOk() { return row.length > lastColumn; },
+            get: key => (row[index[key]] ?? "").trim()
+        }];
+    });
+}
+
+function readRoster(rows) {
+    const index = columns(rows, rosterHeaders);
+    const roster = new Map();
+    const facilities = new Set();
+    for (const record of csvRecords(rows, index)) {
+        const facility = record.get("施設名");
+        const id = normalize(record.get("患者No"));
+        const name = record.get("患者名");
+        if (!record.lengthOk || !facility || Boolean(id) !== Boolean(name)) {
+            throw new Error("名簿の " + record.line + " 行目に入力漏れがあります。");
+        }
+        facilities.add(facility);
+        // 患者が未登録の施設は、施設名だけの行として保存する。
+        if (!id) continue;
+        if (roster.has(id)) throw new Error("名簿の " + record.line + " 行目で患者Noが重複しています。");
+        roster.set(id, { id, name, facility });
+    }
+    return { roster, facilities };
+}
+
+function dateKey(value) {
+    const match = normalize(value).match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (!match) return "";
+    const [, year, month, day] = match;
+    const key = year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
+    const parsed = new Date(key + "T00:00:00Z");
+    return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === key ? key : "";
+}
+
+function parseFee(value) {
+    const number = normalize(value);
+    if (!number) return 0n;
+    if (!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(number)) throw new Error("金額が数値ではありません。");
+    return BigInt(number.replace(/,/g, ""));
+}
+
+function readDispensing(rows) {
+    const index = columns(rows, ["調剤日", "処方受付No", "患者No", "患者名", "フリガナ", ...feeHeaders]);
+    const groups = new Map();
+    let first = "", last = "", count = 0;
+    for (const record of csvRecords(rows, index)) {
+        const rawDate = record.get("調剤日");
+        const id = normalize(record.get("患者No"));
+        const name = record.get("患者名");
+        if (!id && !name && /^\(?合計\)?$/.test(nameKey(rawDate))) continue;
+        const date = dateKey(rawDate);
+        if (!record.lengthOk || !date || !id || !name) {
+            throw new Error("調剤一覧の " + record.line + " 行目の調剤日・患者No・患者名・列数を確認してください。");
+        }
+        let amount;
+        try {
+            amount = feeHeaders.reduce((sum, key) => sum + parseFee(record.get(key)), 0n);
+        } catch {
+            throw new Error("調剤一覧の " + record.line + " 行目の金額を確認してください。");
+        }
+        const kana = record.get("フリガナ");
+        const receipt = record.get("処方受付No");
+        if (!groups.has(id)) groups.set(id, { id, name, kana, entries: [] });
+        const group = groups.get(id);
+        if (!group.kana && kana) group.kana = kana;
+        group.entries.push({ name, date, receipt, amount });
+        if (!first || date < first) first = date;
+        if (!last || date > last) last = date;
+        count++;
+    }
+    return { groups, first, last, count };
+}
+
+function element(tag, content, className) {
+    const node = document.createElement(tag);
+    if (content !== undefined) node.textContent = content;
+    if (className) node.className = className;
+    return node;
+}
+
+function status(target, message, error = false) {
+    target.textContent = message;
+    target.classList.toggle("error", error);
+}
+
+function fileStatus(target, message, phase) {
+    status(target, message, phase === "error");
+    const card = target.closest(".drop");
+    card.dataset.fileState = phase;
+    card.querySelector(".pick").textContent = phase === "ready" ? "差し替え" : card.querySelector(".file-kind").textContent + "を選ぶ";
+}
+
+function formatDate(key) {
+    return key.replace(/-/g, "/");
+}
+
+function money(amount) {
+    return yen.format(amount) + "円";
+}
+
+function option(value, label = value) {
+    return new Option(label, value);
+}
+
+function orderedFacilities() {
+    return [...state.facilities].sort(compareText);
+}
+
+function renderFacilities() {
+    const names = orderedFacilities();
+    if (!state.facilities.has(state.facility)) state.facility = names.length === 1 ? names[0] : "";
+    const select = $("facility");
+    select.replaceChildren(option("", names.length ? "施設を選択" : "施設が未登録です"), ...names.map(name => option(name)));
+    select.value = state.facility;
+    select.disabled = !names.length || state.rosterBusy;
+    $("rename-facility").disabled = !state.facility || state.rosterBusy;
+    $("manual-add").disabled = !state.facility || state.rosterBusy;
+    $("save-roster").disabled = !state.rosterLoaded || state.rosterBusy;
+}
+
+function comparePatients(a, b) {
+    // フリガナのある患者を先に並べ、空欄の場合は患者名で並べる。
+    return Number(!a.kana) - Number(!b.kana)
+        || compareText(nameKey(a.kana || a.name), nameKey(b.kana || b.name))
+        || compareText(a.id, b.id);
+}
+
+function makeTable(headers) {
+    const table = element("table");
+    const row = table.createTHead().insertRow();
+    for (const [label, className] of headers) {
+        const cell = element("th", label, className);
+        cell.scope = "col";
+        row.append(cell);
+    }
+    return table;
+}
+
+const rowsPerColumn = 28;
+
+function sheetRows(patients) {
+    return patients.flatMap((patient, index) => {
+        const entries = [...patient.entries].sort((a, b) => compareText(a.date, b.date) || compareText(a.receipt, b.receipt));
+        return entries.map((entry, entryIndex) => ({ ...entry, number: entryIndex === 0 ? index + 1 : null }));
+    });
+}
+
+function sheetHeader(title, page, pageCount, created) {
+    const { first, last } = state.dispensing;
+    const header = element("header", undefined, "paper-head");
+    const titleRow = element("div", undefined, "paper-title");
+    titleRow.append(element("h2", title), element("span", page + " / " + pageCount, "paper-number"));
+    const meta = element("div", undefined, "metadata");
+    meta.append(
+        element("span", "施設名：" + state.facility, "paper-facility"),
+        element("span", "対象期間：" + formatDate(first) + (first !== last ? " ～ " + formatDate(last) : "")),
+        element("span", "作成日：" + created)
+    );
+    header.append(titleRow, meta);
+    return header;
+}
+
+function sheetTable(entries, payment, { showDate, showReceipt }) {
+    const headers = [["No", "number"], ["患者名", payment ? "" : "name-wide"]];
+    if (showDate) headers.push(["調剤日", "date"]);
+    if (showReceipt) headers.push(["受付No", "receipt"]);
+    headers.push(["確認", "check"], payment ? ["金額", "amount"] : ["備考"]);
+    const table = makeTable(headers);
+    const body = table.createTBody();
+    for (const entry of entries) {
+        const row = body.insertRow();
+        if (entry.number === null) row.className = "continuation";
+        const number = row.insertCell();
+        number.className = "number";
+        number.textContent = entry.number ?? "";
+        row.insertCell().textContent = entry.name;
+        if (showDate) {
+            const date = row.insertCell();
+            date.className = "date";
+            date.textContent = formatDate(entry.date);
+        }
+        if (showReceipt) {
+            const receipt = row.insertCell();
+            receipt.className = "receipt";
+            receipt.textContent = entry.receipt;
+        }
+        row.insertCell().className = "check";
+        const lastCell = row.insertCell();
+        if (payment) {
+            lastCell.className = "amount";
+            lastCell.textContent = money(entry.amount);
+        }
+    }
+    return table;
+}
+
+function paymentColumnBreak(rows) {
+    const balanced = Math.ceil(rows.length / 2);
+    // 左右の行数が大きく偏らない範囲で、同じ患者の処方を一つの列にまとめる。
+    for (let distance = 0; distance <= 3; distance++) {
+        for (const index of [balanced + distance, balanced - distance]) {
+            if (index < 1 || index > rowsPerColumn || rows.length - index > rowsPerColumn) continue;
+            if (rows[index]?.number != null) return index;
+        }
+    }
+    return balanced;
+}
+
+function fillSheet(sheet, rows, payment) {
+    const columnsToShow = {
+        showDate: !$("hide-dispensing-date").checked,
+        showReceipt: $("include-receipt").checked
+    };
+    const title = payment ? "金額・領収書の確認表" : "お薬の受け渡し・変更点の連絡表";
+    const pageSize = payment ? rowsPerColumn * 2 : rowsPerColumn;
+    const pageCount = Math.ceil(rows.length / pageSize);
+    const created = dates.format(new Date());
+    const pages = document.createDocumentFragment();
+
+    for (let i = 0; i < pageCount; i++) {
+        const page = element("section", undefined, "print-page");
+        page.append(sheetHeader(title, i + 1, pageCount, created));
+        const pageRows = rows.slice(i * pageSize, (i + 1) * pageSize);
+        if (payment) {
+            // 左列の下に続けて右列を読む。
+            const middle = paymentColumnBreak(pageRows);
+            const columns = element("div", undefined, "payment-columns");
+            columns.append(sheetTable(pageRows.slice(0, middle), true, columnsToShow));
+            if (middle < pageRows.length) columns.append(sheetTable(pageRows.slice(middle), true, columnsToShow));
+            page.append(columns);
+            if (i === pageCount - 1) {
+                const total = rows.reduce((sum, entry) => sum + entry.amount, 0n);
+                const footer = element("p", undefined, "paper-total");
+                footer.append(element("span", "合計金額"), element("strong", money(total)));
+                page.append(footer);
+            }
+        } else {
+            page.append(sheetTable(pageRows, false, columnsToShow));
+        }
+        pages.append(page);
+    }
+    sheet.replaceChildren(pages);
+    sheet.hidden = false;
+}
+
+function setOutputHint(message) {
+    const hint = $("output-hint");
+    hint.textContent = message;
+    hint.hidden = !message;
+}
+
+function pendingOutputMessage() {
+    if (state.rosterBusy) return "名簿を読み込んでいます。";
+    if (!state.rosterLoaded && !state.dispensing) return "名簿CSVと調剤一覧TXTを読み込むと、ここで印刷前に確認できます。";
+    if (!state.rosterLoaded) return "名簿CSVを読み込むか、「名簿を管理」から作成してください。";
+    if (!state.facilities.size) return "名簿に施設がありません。「名簿を管理」から施設を追加してください。";
+    if (!state.facility) return "対象施設を選んでください。";
+    return "調剤患者一覧TXTを読み込んでください。";
+}
+
+function renderOutput() {
+    const medicine = $("medicine");
+    const payment = $("payment");
+    for (const sheet of [medicine, payment]) {
+        sheet.hidden = true;
+        sheet.replaceChildren();
+    }
+    $("preview-controls").hidden = true;
+    $("scroll-hint").hidden = true;
+    const enabledOptions = document.querySelectorAll(".options-list input:checked").length;
+    $("option-count").textContent = enabledOptions ? "· " + enabledOptions + "件オン" : "";
+    $("result-status").replaceChildren();
+    $("print-medicine").disabled = true;
+    $("print-payment").disabled = true;
+    $("warnings").hidden = true;
+    $("warnings").replaceChildren();
+    $("absent").hidden = true;
+    $("absent-list").replaceChildren();
+
+    if (!state.facility || !state.dispensing || state.rosterBusy) {
+        setOutputHint(pendingOutputMessage());
+        return;
+    }
+
+    const members = [...state.roster.values()].filter(member => member.facility === state.facility);
+    const patients = [];
+    const absent = [];
+    const warnings = [];
+    const missingKana = [];
+    for (const member of members) {
+        const patient = state.dispensing.groups.get(member.id);
+        if (!patient) {
+            absent.push(member);
+            continue;
+        }
+        patients.push(patient);
+        const mismatches = [...new Set(patient.entries.map(entry => entry.name))]
+            .filter(name => nameKey(name) !== nameKey(member.name));
+        if (mismatches.length) {
+            warnings.push("患者No " + member.id + "：名簿「" + member.name + "」／調剤一覧「" + mismatches.join("、") + "」");
+        }
+        if (!patient.kana) missingKana.push(member.id);
+    }
+
+    if ($("show-absent").checked) {
+        $("absent-title").textContent = "今回の調剤一覧にいない方（" + absent.length + "人）";
+        $("absent-list").replaceChildren(...absent.sort((a, b) => compareText(a.name, b.name))
+            .map(member => element("li", member.name + "（患者No " + member.id + "）")));
+        $("absent").hidden = false;
+    }
+    if (warnings.length) {
+        const list = element("ul");
+        list.append(...warnings.map(message => element("li", message)));
+        $("warnings").append(element("strong", "名簿と調剤一覧で患者名が一致しません。印刷前に確認してください。"), list);
+    }
+    if (missingKana.length) {
+        $("warnings").append(element("p", "フリガナが空欄の方は末尾に表示します。患者No： " + missingKana.join("、")));
+    }
+    $("warnings").hidden = !$("warnings").hasChildNodes();
+
+    if (!patients.length) {
+        setOutputHint(state.facility + "で今回の調剤一覧に該当する患者さんはいません。");
+        return;
+    }
+    patients.sort(comparePatients);
+    const count = patients.reduce((sum, patient) => sum + patient.entries.length, 0);
+    setOutputHint("");
+    $("result-status").replaceChildren(
+        element("strong", state.facility, "result-summary"),
+        "　患者 " + patients.length + " 人・処方 " + count + " 件"
+    );
+    $("preview-controls").hidden = false;
+    $("scroll-hint").hidden = false;
+    const rows = sheetRows(patients);
+    fillSheet(medicine, rows, false);
+    fillSheet(payment, rows, true);
+    $("print-medicine").disabled = false;
+    $("print-payment").disabled = false;
+}
+
+function button(label, action) {
+    const control = element("button", label);
+    control.type = "button";
+    control.addEventListener("click", action);
+    return control;
+}
+
+function setDirty() {
+    state.rosterLoaded = true;
+    state.dirty = true;
+    status($("edit-status"), "未保存の変更があります。");
+}
+
+function renderCandidates() {
+    const area = $("candidates");
+    $("manager-target").textContent = state.facility ? "追加先：" + state.facility : "画面上部で追加先の施設を選んでください。";
+    if (!state.dispensing?.groups.size || !state.facility || state.rosterBusy) {
+        area.replaceChildren(element("p", "調剤一覧を読み込み、追加先の施設を選ぶと患者を選べます。", "muted"));
+        return;
+    }
+    const query = nameKey($("candidate-search").value).toLowerCase();
+    const patients = [...state.dispensing.groups.values()].filter(patient =>
+        [patient.name, patient.kana, patient.id].some(value => nameKey(value).toLowerCase().includes(query))
+    ).sort(comparePatients);
+    if (!patients.length) {
+        area.replaceChildren(element("p", "検索に一致する患者さんはいません。", "muted"));
+        return;
+    }
+    const table = makeTable([["患者No"], ["患者名"], ["所属・操作"]]);
+    const body = table.createTBody();
+    for (const patient of patients) {
+        const row = body.insertRow();
+        row.insertCell().textContent = patient.id;
+        row.insertCell().textContent = patient.name;
+        const controls = row.insertCell();
+        const current = state.roster.get(patient.id);
+        if (current?.facility === state.facility) {
+            controls.textContent = "登録済み";
+        } else {
+            if (current) controls.append(element("span", current.facility + "　"));
+            const add = button(current ? "移動" : "追加", () => {
+                if (addPatient(patient.id, patient.name)) $("candidate-search").focus();
+            });
+            add.setAttribute("aria-label", patient.name + (current ? "をこの施設へ移動" : "をこの施設へ追加"));
+            controls.append(add);
+        }
+    }
+    area.replaceChildren(table);
+}
+
+function renderMembers() {
+    const facility = state.facility;
+    const members = [...state.roster.values()].filter(member => member.facility === facility)
+        .sort((a, b) => compareText(a.name, b.name) || compareText(a.id, b.id));
+    $("members-title").textContent = facility ? facility + "の登録者（" + members.length + "人）" : "施設の登録者";
+    if (!members.length || state.rosterBusy) {
+        $("members").replaceChildren(element("p", facility ? "表示できる登録者はいません。" : "対象施設を選んでください。", "muted"));
+        return;
+    }
+    const facilities = orderedFacilities();
+    const table = makeTable([["患者No"], ["患者名"], ["施設移動"], ["操作"]]);
+    const body = table.createTBody();
+    for (const member of members) {
+        const row = body.insertRow();
+        row.insertCell().textContent = member.id;
+        row.insertCell().textContent = member.name;
+        const move = element("select");
+        move.setAttribute("aria-label", member.name + "の移動先");
+        move.append(option("", "移動先を選ぶ"), ...facilities.filter(name => name !== facility).map(name => option(name)));
+        move.disabled = facilities.length < 2;
+        move.addEventListener("change", () => {
+            if (move.value && movePatient(member, move.value)) $("members").focus({ preventScroll: true });
+            move.value = "";
+        });
+        row.insertCell().append(move);
+
+        const edit = button("名前を編集", () => {
+            const name = window.prompt("患者名（患者No " + member.id + "）", member.name)?.trim();
+            if (name && name !== member.name) {
+                member.name = name;
+                setDirty();
+                render();
+                $("members").focus({ preventScroll: true });
+            }
+        });
+        const remove = button("削除", () => {
+            if (window.confirm(member.name + "を「" + member.facility + "」の名簿から削除しますか？")) {
+                state.roster.delete(member.id);
+                setDirty();
+                render();
+                $("members").focus({ preventScroll: true });
+            }
+        });
+        remove.classList.add("remove");
+        const actions = row.insertCell();
+        actions.className = "actions";
+        actions.append(edit, remove);
+    }
+    $("members").replaceChildren(table);
+}
+
+function render() {
+    renderFacilities();
+    renderOutput();
+    $("facility-form").querySelector('[type="submit"]').disabled = state.rosterBusy;
+    renderCandidates();
+    renderMembers();
+}
+
+function movePatient(member, facility) {
+    if (!window.confirm(member.name + "は「" + member.facility + "」に登録済みです。「" + facility + "」へ移動しますか？")) return false;
+    member.facility = facility;
+    setDirty();
+    render();
+    return true;
+}
+
+function addPatient(id, name) {
+    if (!state.facility || state.rosterBusy) return false;
+    if (!id || !name) {
+        status($("edit-status"), "患者Noと患者名を入力してください。", true);
+        return false;
+    }
+    const current = state.roster.get(id);
+    if (current) {
+        if (current.facility !== state.facility) return movePatient(current, state.facility);
+        status($("edit-status"), "この患者Noは選択中の施設に登録済みです。", true);
+        return false;
+    }
+    state.roster.set(id, { id, name, facility: state.facility });
+    setDirty();
+    render();
+    return true;
+}
+
+function saveRoster() {
+    const entries = [...state.roster.values()];
+    const rows = [rosterHeaders];
+    for (const facility of orderedFacilities()) {
+        const members = entries.filter(member => member.facility === facility)
+            .sort((a, b) => compareText(a.id, b.id));
+        if (!members.length) rows.push([facility, "", ""]);
+        for (const member of members) rows.push([facility, member.id, member.name]);
+    }
+    const quote = value => '"' + value.replace(/"/g, '""') + '"';
+    const csv = rows.map(row => row.map(quote).join(",")).join("\r\n") + "\r\n";
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = element("a");
+    link.href = url;
+    link.download = rosterFilename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    state.dirty = false;
+    status($("edit-status"), "CSVをダウンロードしました。各PCの名簿を上書きしてください。");
+}
+
+function connectFileInput(input, loadFile) {
+    const drop = input.closest(".drop");
+    input.addEventListener("change", () => {
+        const file = input.files[0];
+        input.value = "";
+        if (file) loadFile(file);
+    });
+    drop.addEventListener("dragover", event => {
+        event.preventDefault();
+        drop.classList.add("over");
+    });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", event => {
+        event.preventDefault();
+        drop.classList.remove("over");
+        const files = event.dataTransfer.files;
+        if (files.length === 1) loadFile(files[0]);
+    });
+}
+
+let rosterLabel = "";
+connectFileInput($("roster-file"), async file => {
+    if (state.rosterBusy) return;
+    if (state.dirty && !window.confirm("保存していない名簿の変更があります。別のCSVを読み込みますか？")) return;
+    const target = $("roster-status");
+    state.rosterBusy = true;
+    fileStatus(target, "読み込み中…", "loading");
+    render();
+    try {
+        const { roster, facilities } = readRoster(await readCsv(file));
+        Object.assign(state, { roster, facilities, rosterLoaded: true, facility: "", dirty: false });
+        rosterLabel = file.name + "｜" + facilities.size + "施設・" + roster.size + "人"
+            + "｜ファイル更新 " + timestamps.format(new Date(file.lastModified));
+        fileStatus(target, rosterLabel, "ready");
+        status($("edit-status"), "");
+    } catch (error) {
+        fileStatus(target, "読み込めませんでした。" + error.message
+            + (rosterLabel ? " 使用中の名簿：" + rosterLabel : ""), "error");
+    } finally {
+        state.rosterBusy = false;
+        render();
+    }
+});
+
+let dispensingLoad = 0;
+connectFileInput($("dispensing-file"), async file => {
+    const load = ++dispensingLoad;
+    const target = $("dispensing-status");
+    state.dispensing = null;
+    fileStatus(target, "読み込み中…", "loading");
+    render();
+    try {
+        const dispensing = readDispensing(await readCsv(file));
+        if (load !== dispensingLoad) return;
+        state.dispensing = dispensing;
+        fileStatus(target, file.name + "｜" + dispensing.groups.size + "人・" + dispensing.count + "件", "ready");
+    } catch (error) {
+        if (load !== dispensingLoad) return;
+        fileStatus(target, "読み込めませんでした。" + error.message, "error");
+    }
+    render();
+});
+
+$("open-roster").addEventListener("click", () => {
+    $("roster-manager").open = true;
+    $("roster-summary").focus({ preventScroll: true });
+    $("roster-manager").scrollIntoView({ block: "start" });
+});
+$("back-to-output").addEventListener("click", () => {
+    $("output-heading").focus({ preventScroll: true });
+    $("output-heading").scrollIntoView({ block: "start" });
+});
+document.querySelectorAll('input[name="preview"]').forEach(input => {
+    input.addEventListener("change", () => {
+        if (input.checked) document.querySelector(".output").dataset.preview = input.value;
+    });
+});
+$("facility").addEventListener("change", event => {
+    state.facility = event.target.value;
+    $("absent").open = false;
+    render();
+});
+$("hide-dispensing-date").addEventListener("change", renderOutput);
+$("include-receipt").addEventListener("change", renderOutput);
+$("show-absent").addEventListener("change", () => {
+    $("absent").open = $("show-absent").checked;
+    renderOutput();
+});
+$("candidate-search").addEventListener("input", renderCandidates);
+$("facility-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (state.rosterBusy) return;
+    const field = $("facility-name");
+    const facility = field.value.trim();
+    if (!facility || state.facilities.has(facility)) {
+        status($("edit-status"), facility ? "この施設名は登録済みです。" : "施設名を入力してください。", true);
+        return;
+    }
+    state.facilities.add(facility);
+    state.facility = facility;
+    field.value = "";
+    setDirty();
+    render();
+});
+$("rename-facility").addEventListener("click", () => {
+    const oldName = state.facility;
+    const newName = window.prompt("新しい施設名を入力してください。", oldName)?.trim();
+    if (!newName || newName === oldName) return;
+    if (state.facilities.has(newName)) {
+        status($("edit-status"), "この施設名は登録済みです。", true);
+        return;
+    }
+    state.facilities.delete(oldName);
+    state.facilities.add(newName);
+    for (const member of state.roster.values()) {
+        if (member.facility === oldName) member.facility = newName;
+    }
+    state.facility = newName;
+    setDirty();
+    render();
+});
+$("patient-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (addPatient(normalize($("patient-no").value), $("patient-name").value.trim())) event.target.reset();
+});
+$("save-roster").addEventListener("click", saveRoster);
+window.addEventListener("beforeunload", event => {
+    if (!state.dirty) return;
+    event.preventDefault();
+    event.returnValue = true;
+});
+
+for (const [type, orientation] of [["medicine", "landscape"], ["payment", "portrait"]]) {
+    $("print-" + type).addEventListener("click", () => {
+        $("paper-size").textContent = "@page { size: A4 " + orientation + "; margin: 8mm; }";
+        document.body.dataset.print = type;
+        window.print();
+    });
+}
+window.addEventListener("afterprint", () => {
+    delete document.body.dataset.print;
+    $("paper-size").textContent = "";
+});
+
+render();
+</script>
+</body>
+</html>
